@@ -311,9 +311,14 @@ export class ShellManager implements IShellManager {
   /** Write Claude Code hook scripts + .claude/settings.local.json to the working directory. */
   static installHooks(cwd: string): string | null {
     try {
-      // Write hook scripts to temp dir
-      const notifyPath = path.join(os.tmpdir(), "claude_obsidian_notify.cjs");
-      const stopPath = path.join(os.tmpdir(), "claude_obsidian_stop.cjs");
+      // Write hook scripts to a stable, plugin-owned dir. os.tmpdir() (/var/folders/.../T/
+      // on macOS) is auto-purged by the OS every ~3 days, which deletes these scripts while
+      // .claude/settings.local.json still points at them — breaking every Stop/Notification
+      // hook with MODULE_NOT_FOUND until the plugin is reloaded. See issue #1.
+      const hookDir = path.join(os.homedir(), ".claude", "obsidian-sidebar-hooks");
+      fs.mkdirSync(hookDir, { recursive: true });
+      const notifyPath = path.join(hookDir, "claude_obsidian_notify.cjs");
+      const stopPath = path.join(hookDir, "claude_obsidian_stop.cjs");
       fs.writeFileSync(notifyPath, NOTIFY_HOOK_SCRIPT, { mode: 0o755 });
       fs.writeFileSync(stopPath, STOP_HOOK_SCRIPT, { mode: 0o755 });
 
